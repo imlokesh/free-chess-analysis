@@ -2,7 +2,7 @@
     "manifest_version": 3,
     "name": "Free Chess Analysis",
     "description": "Analyze your chess.com games on lichess for free. ",
-    "version": "0.1.5",
+    "version": "0.1.6",
     "icons": {
         "64": "img/64.png",
         "128": "img/128.png",
@@ -11,7 +11,7 @@
     "background": {
         "service_worker": "background.js"
     },
-    "permissions": ["declarativeContent", "activeTab", "scripting"],
+    "permissions": ["declarativeContent", "activeTab", "scripting", "storage"],
     "host_permissions": ["https://www.chess.com/*", "https://lichess.org/*"],
     "action": {
         "default_title": "Analyze on Lichess",
@@ -26,7 +26,7 @@
     },
     "web_accessible_resources": [
         {
-            "resources": ["img/48.png"],
+            "resources": ["img/48.png", "img/128.png"],
             "matches": ["<all_urls>"]
         }
     ]

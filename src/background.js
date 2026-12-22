@@ -3,6 +3,14 @@
 // the state goes with it and the next click starts fresh.
 const PAGE_LOAD_TIMEOUT_MS = 25000;
 
+// Who sees the rating request: at most two, and none after someone clicks Rate or Dismiss.
+// minDays counts from the first import for the first request, and from the first request for the second.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const RATING_REQUESTS = [
+    { minImports: 10, minDays: 3 },
+    { minImports: 50, minDays: 14 }
+];
+
 let running = false;
 let pgnResult = null;
 
@@ -45,6 +53,7 @@ chrome.action.onClicked.addListener(async (tab) => {
         await runScript(lichessTab.id, "fillPgn.js");
         await waitForPage(lichessTab.id, (url) => !url.startsWith("https://lichess.org/paste"));
         await runScript(lichessTab.id, "setAnalysisOptions.js");
+        await countImport(lichessTab.id);
     } catch (err) {
         console.error("Free Chess Analysis:", err);
         // Not awaited: on a page that never finishes loading this would block the next click
@@ -94,6 +103,39 @@ function waitForPage(tabId, matches) {
         // The page may already have loaded before we started listening
         chrome.tabs.get(tabId).then(check, (err) => finish(reject, err));
     });
+}
+
+// Counts a finished import and asks for a rating when one is due. The count never leaves the browser.
+// The request is saved before it is shown, so a failure here can only mean one request too few.
+async function countImport(tabId) {
+    try {
+        const { rating, ratingAnswered } = await chrome.storage.local.get(["rating", "ratingAnswered"]);
+        const now = Date.now();
+        const { imports, firstImport, requests, lastRequest } = rating ?? { imports: 0, firstImport: now, requests: 0 };
+        const next = RATING_REQUESTS[requests];
+        if (ratingAnswered || !next) return;
+
+        const count = imports + 1;
+        const isDue = count >= next.minImports && now - (lastRequest ?? firstImport) >= next.minDays * DAY_MS;
+        await chrome.storage.local.set({
+            rating: {
+                imports: count,
+                firstImport,
+                requests: isDue ? requests + 1 : requests,
+                lastRequest: isDue ? now : lastRequest
+            }
+        });
+        if (!isDue) return;
+
+        await chrome.scripting.executeScript({ target: { tabId }, files: ["scripts/ratingPrompt.js"] });
+        await chrome.scripting.executeScript({
+            target: { tabId },
+            func: (games, days) => showRatingPrompt(games, days),
+            args: [count, Math.ceil((now - firstImport) / DAY_MS)]
+        });
+    } catch (err) {
+        console.error("Free Chess Analysis: rating request failed", err);
+    }
 }
 
 async function notifyTab(tabId, message) {

@@ -7,27 +7,27 @@ async function getPgn() {
 
     if (focusMode) {
         chrome.runtime.sendMessage({ type: "log", content: `focus mode detected` });
-        document.querySelector("#board-controls-focus")?.click();
+        document.querySelector(SELECTORS.chessCom.focusModeToggle)?.click();
     }
 
-    const players = document.querySelectorAll(
-        '[data-test-element="user-tagline-username"], a.user-username-link.user-tagline-compact-username'
-    );
+    const players = document.querySelectorAll(SELECTORS.chessCom.playerUsernames);
     if (players && players[1]) username = players[1].textContent;
 
     chrome.runtime.sendMessage({ type: "log", content: `username: ${username}` });
 
-    (await waitForElm("[aria-label=Share]"))?.click();
-    (await waitForElm("#tab-pgn"))?.click();
-
-    const textarea = await waitForElm("textarea[name=pgn]");
-    const pgn = textarea?.value || "";
-
-    (await waitForElm('#share-modal button[aria-label="Close"]'))?.click();
-
-    if (focusMode) {
-        document.querySelector("#board-controls-focus")?.click();
+    let pgn;
+    try {
+        const shareButton = await waitForElm(SELECTORS.chessCom.shareButton).catch(() => {
+            throw new Error("Couldn't find the Share button. Open a chess.com game and try again.");
+        });
+        shareButton.click();
+        (await waitForElm(SELECTORS.chessCom.pgnTab)).click();
+        pgn = (await waitForElm(SELECTORS.chessCom.pgnTextarea)).value;
+        document.querySelector(SELECTORS.chessCom.closeShareModal)?.click();
+    } finally {
+        if (focusMode) document.querySelector(SELECTORS.chessCom.focusModeToggle)?.click();
     }
+    if (!pgn) throw new Error("chess.com returned an empty PGN");
 
     const result = {
         pgn,
@@ -39,4 +39,4 @@ async function getPgn() {
     return result;
 }
 
-getPgn();
+getPgn().catch((err) => ({ error: err.message }));

@@ -1,3 +1,26 @@
+// var, not const: this file is injected again on every click, and redeclaring a const throws
+var SELECTORS = {
+    chessCom: {
+        shareButton: "[aria-label=Share]",
+        pgnTab: "#tab-pgn",
+        pgnTextarea: "textarea[name=pgn]",
+        closeShareModal: '#share-modal button[aria-label="Close"]',
+        focusModeToggle: "#board-controls-focus",
+        playerUsernames:
+            '[data-test-element="user-tagline-username"], a.user-username-link.user-tagline-compact-username'
+    },
+    lichess: {
+        pgnInput: "#form3-pgn",
+        analyseButton: "#form3-analyse",
+        submitButton: "form.form3 button[type=submit]",
+        evalToggleCheckbox: "#cmn-tg-analyse-toggle-ceval",
+        evalToggleLabel: 'label[for="cmn-tg-analyse-toggle-ceval"]',
+        boardBlackOrientation: ".cg-wrap.orientation-black",
+        menuButton: '[data-act="menu"]',
+        actionMenu: ".action-menu, .action-menu__tools"
+    }
+};
+
 function showToastMessage(text, timeout = 4000) {
     let container = document.getElementById("toast-container");
 
@@ -117,15 +140,15 @@ function showToastMessage(text, timeout = 4000) {
     closeBtn.addEventListener("click", () => clearTimeout(autoRemove));
 }
 
-function waitForElm(selector) {
-    return new Promise((resolve) => {
+function waitForElm(selector, timeoutMs = 10000) {
+    return new Promise((resolve, reject) => {
         const el = document.querySelector(selector);
         if (el) return resolve(el);
 
         const observer = new MutationObserver(() => {
             const found = document.querySelector(selector);
             if (found) {
-                observer.disconnect();
+                cleanup();
                 resolve(found);
             }
         });
@@ -134,6 +157,16 @@ function waitForElm(selector) {
             childList: true,
             subtree: true
         });
+
+        const timer = setTimeout(() => {
+            cleanup();
+            reject(new Error(`Timed out waiting for "${selector}"`));
+        }, timeoutMs);
+
+        function cleanup() {
+            clearTimeout(timer);
+            observer.disconnect();
+        }
     });
 }
 
